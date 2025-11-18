@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import axios from 'axios'
-import type { IPizza } from '../../interfaces';
+import type { IPizza } from '../../interfaces'
 
 export interface ParamsType {
     sortType: string,
@@ -9,20 +9,40 @@ export interface ParamsType {
     currentPage: number
 }
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8080';
+const LIMIT = 4;
+
 export const fetchPizzas = createAsyncThunk<IPizza[], ParamsType>(
   'pizza/fetchPizzasStatus',
   async (params) => {
     const {
-        sortType,
-        debouncedKeywords,
         activeCategory,
-        currentPage
+        currentPage,
+        sortType,
     } = params;
+
+    const queryParams = new URLSearchParams();
+    // queryParams.append('search', debouncedKeywords); // TODO: add search
+    queryParams.append('limit', LIMIT.toString());
+    queryParams.append('offset', ((currentPage - 1) * LIMIT).toString());
+    if (activeCategory > 0) {
+      queryParams.append('category', activeCategory.toString());
+    }
     
     const { data } = await axios.get<IPizza[]>(
-      `https://6892272c447ff4f11fbf60cb.mockapi.io/items?page=${currentPage}&search=${debouncedKeywords}&limit=4&${activeCategory > 0 ? `category=${activeCategory}` : ''}&sortBy=${sortType}`
+      `${API_BASE_URL}/api/pizzas?${queryParams.toString()}`
     );
-    return data;
+    
+    let sortedData = [...data];
+    if (sortType === 'rating') {
+      sortedData.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    } else if (sortType === 'price') {
+      sortedData.sort((a, b) => a.price - b.price);
+    } else if (sortType === 'title') {
+      sortedData.sort((a, b) => a.title.localeCompare(b.title));
+    }
+
+    return sortedData;
   }
 )
 
